@@ -1,0 +1,219 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>SENTINEL AI - {{ env.name }}</title>
+    <style>
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        body { font-family: 'Segoe UI', sans-serif; background: #0a0a1a; color: #fff; }
+        .topbar { background: #112240; padding: 15px 30px; display: flex;
+            justify-content: space-between; align-items: center; border-bottom: 1px solid #1e3a5f; }
+        .brand { font-size: 1.5em; font-weight: 900; color: #00d4ff; letter-spacing: 2px; }
+        .env-badge { background: linear-gradient(135deg, #00d4ff22, #7b2ff722);
+            border: 1px solid #00d4ff; padding: 6px 16px; border-radius: 20px; color: #00d4ff; }
+        .back-btn { color: #8892b0; text-decoration: none; font-size: 0.9em; }
+        .main { display: grid; grid-template-columns: 1fr 1fr; gap: 20px; padding: 20px; max-width: 1400px; margin: 0 auto; }
+        .card { background: #112240; border: 1px solid #1e3a5f; border-radius: 12px; padding: 20px; }
+        .card-title { color: #00d4ff; font-size: 1.1em; font-weight: 700; margin-bottom: 15px; letter-spacing: 1px; }
+        .video-feed { background: #000; border-radius: 8px; aspect-ratio: 16/9;
+            display: flex; align-items: center; justify-content: center;
+            border: 2px solid #1e3a5f; position: relative; overflow: hidden; }
+        .video-placeholder { text-align: center; color: #8892b0; }
+        .video-placeholder .icon { font-size: 3em; margin-bottom: 10px; }
+        .live-badge { position: absolute; top: 10px; left: 10px; background: #ff4444;
+            color: white; padding: 4px 10px; border-radius: 4px; font-size: 0.8em;
+            font-weight: 700; animation: blink 1s infinite; }
+        @keyframes blink { 0%,100%{opacity:1} 50%{opacity:0.5} }
+        .stats-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 15px; }
+        .stat-box { background: #0d1b2a; border-radius: 8px; padding: 15px; text-align: center; }
+        .stat-num { font-size: 2.5em; font-weight: 700; color: #00d4ff; }
+        .stat-label { color: #8892b0; font-size: 0.85em; margin-top: 5px; }
+        .threat-meter { margin: 15px 0; }
+        .threat-label { display: flex; justify-content: space-between; margin-bottom: 8px; }
+        .threat-bar { height: 12px; background: #0d1b2a; border-radius: 6px; overflow: hidden; }
+        .threat-fill { height: 100%; border-radius: 6px; transition: width 0.5s;
+            background: linear-gradient(90deg, #00d4ff, #7b2ff7, #ff4444); }
+        .alerts-list { max-height: 200px; overflow-y: auto; }
+        .alert-item { padding: 10px; border-radius: 6px; margin-bottom: 8px;
+            border-left: 3px solid; font-size: 0.9em; }
+        .alert-HIGH { background: #ff444422; border-color: #ff4444; }
+        .alert-MEDIUM { background: #ffaa0022; border-color: #ffaa00; }
+        .alert-LOW { background: #00d4ff22; border-color: #00d4ff; }
+        .modules-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+        .module-box { background: #0d1b2a; border-radius: 8px; padding: 12px;
+            border: 1px solid #1e3a5f; text-align: center; }
+        .module-icon { font-size: 1.8em; }
+        .module-name { font-size: 0.8em; color: #8892b0; margin-top: 5px; }
+        .module-status { font-size: 0.75em; color: #64ffda; margin-top: 3px; }
+        .analyze-btn { width: 100%; background: linear-gradient(135deg, #00d4ff, #7b2ff7);
+            color: white; border: none; padding: 14px; border-radius: 8px;
+            font-size: 1.1em; cursor: pointer; font-weight: 700; margin-top: 15px;
+            letter-spacing: 1px; transition: opacity 0.2s; }
+        .analyze-btn:hover { opacity: 0.9; }
+        .full-width { grid-column: 1 / -1; }
+        .rules-list { list-style: none; }
+        .rules-list li { padding: 8px 0; border-bottom: 1px solid #1e3a5f; color: #8892b0; font-size: 0.9em; }
+        .rules-list li::before { content: "🔍 "; }
+        .prediction-box { background: linear-gradient(135deg, #112240, #1d3461);
+            border: 1px solid #7b2ff7; border-radius: 8px; padding: 15px; margin-top: 15px; }
+        .prediction-title { color: #7b2ff7; font-weight: 700; margin-bottom: 8px; }
+        .prediction-text { color: #ccd6f6; font-size: 0.9em; line-height: 1.6; }
+    </style>
+</head>
+<body>
+    <div class="topbar">
+        <div class="brand">⚡ SENTINEL AI</div>
+        <div class="env-badge">{{ env.icon }} {{ env.name }}</div>
+        <a href="/" class="back-btn">← Change Environment</a>
+    </div>
+
+    <div class="main">
+        <!-- Video Feed -->
+        <div class="card">
+            <div class="card-title">📹 LIVE VIDEO FEED</div>
+            <div class="video-feed" id="videoFeed">
+                <div class="live-badge">● LIVE</div>
+                <div class="video-placeholder">
+                    <div class="icon">📷</div>
+                    <div>Camera Feed Active</div>
+                    <div style="font-size:0.8em;margin-top:5px;color:#64ffda">YOLO Detection Running</div>
+                </div>
+            </div>
+            <button class="analyze-btn" onclick="analyzeFrame()">🔍 ANALYZE FRAME</button>
+        </div>
+
+        <!-- Stats -->
+        <div class="card">
+            <div class="card-title">📊 REAL-TIME ANALYTICS</div>
+            <div class="stats-grid">
+                <div class="stat-box">
+                    <div class="stat-num" id="peopleCount">0</div>
+                    <div class="stat-label">People Detected</div>
+                </div>
+                <div class="stat-box">
+                    <div class="stat-num" id="vehicleCount">0</div>
+                    <div class="stat-label">Vehicles Detected</div>
+                </div>
+                <div class="stat-box">
+                    <div class="stat-num" id="totalAlerts">{{ stats.total_alerts }}</div>
+                    <div class="stat-label">Total Alerts</div>
+                </div>
+                <div class="stat-box">
+                    <div class="stat-num" id="highAlerts" style="color:#ff4444">{{ stats.high_severity }}</div>
+                    <div class="stat-label">High Severity</div>
+                </div>
+            </div>
+            <div class="threat-meter">
+                <div class="threat-label">
+                    <span style="color:#8892b0">Threat Level</span>
+                    <span id="threatLabel" style="color:#00d4ff">LOW</span>
+                </div>
+                <div class="threat-bar">
+                    <div class="threat-fill" id="threatFill" style="width:10%"></div>
+                </div>
+            </div>
+            <div class="prediction-box">
+                <div class="prediction-title">🔮 AI Prediction</div>
+                <div class="prediction-text" id="recommendation">System monitoring active. Click Analyze Frame to begin threat assessment.</div>
+            </div>
+        </div>
+
+        <!-- AI Modules -->
+        <div class="card">
+            <div class="card-title">🤖 AI MODULES STATUS</div>
+            <div class="modules-grid">
+                <div class="module-box">
+                    <div class="module-icon">🚗</div>
+                    <div class="module-name">Vehicle Detection & ANPR</div>
+                    <div class="module-status">● ACTIVE</div>
+                </div>
+                <div class="module-box">
+                    <div class="module-icon">👤</div>
+                    <div class="module-name">Facial Recognition</div>
+                    <div class="module-status">● ACTIVE</div>
+                </div>
+                <div class="module-box">
+                    <div class="module-icon">👥</div>
+                    <div class="module-name">People Counting</div>
+                    <div class="module-status">● ACTIVE</div>
+                </div>
+                <div class="module-box">
+                    <div class="module-icon">🧠</div>
+                    <div class="module-name">Behavioral Analysis</div>
+                    <div class="module-status">● ACTIVE</div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Environment Rules -->
+        <div class="card">
+            <div class="card-title">⚙️ ACTIVE SECURITY RULES</div>
+            <ul class="rules-list">
+                {% for rule in env.rules %}
+                <li>{{ rule }}</li>
+                {% endfor %}
+            </ul>
+            <div style="margin-top:15px">
+                <div class="card-title">🚨 ALERT TYPES</div>
+                <ul class="rules-list">
+                    {% for alert in env.alerts %}
+                    <li>{{ alert }}</li>
+                    {% endfor %}
+                </ul>
+            </div>
+        </div>
+
+        <!-- Recent Alerts -->
+        <div class="card full-width">
+            <div class="card-title">🚨 RECENT ALERTS</div>
+            <div class="alerts-list" id="alertsList">
+                {% if alerts %}
+                    {% for alert in alerts %}
+                    <div class="alert-item alert-{{ alert.severity }}">
+                        <strong>{{ alert.type }}</strong> — {{ alert.severity }} | Score: {{ alert.score }} | {{ alert.time }}
+                    </div>
+                    {% endfor %}
+                {% else %}
+                    <div style="color:#8892b0;text-align:center;padding:20px">No alerts yet. System monitoring active.</div>
+                {% endif %}
+            </div>
+        </div>
+    </div>
+
+    <script>
+        const ENV_TYPE = '{{ env_type }}';
+
+        function analyzeFrame() {
+            fetch('/api/analyze', {
+                method: 'POST',
+                headers: {'Content-Type': 'application/json'},
+                body: JSON.stringify({env_type: ENV_TYPE, frame: 'live'})
+            })
+            .then(r => r.json())
+            .then(data => {
+                document.getElementById('peopleCount').textContent = data.people_count;
+                document.getElementById('vehicleCount').textContent = data.vehicle_count;
+                document.getElementById('threatFill').style.width = data.threat_score + '%';
+                document.getElementById('threatLabel').textContent = data.severity;
+                document.getElementById('threatLabel').style.color = data.severity === 'HIGH' ? '#ff4444' : data.severity === 'MEDIUM' ? '#ffaa00' : '#00d4ff';
+                document.getElementById('recommendation').textContent = data.recommendation;
+
+                if (data.threat_detected) {
+                    const alertDiv = document.createElement('div');
+                    alertDiv.className = `alert-item alert-${data.severity}`;
+                    alertDiv.innerHTML = `<strong>${data.alert_type}</strong> — ${data.severity} | Score: ${data.threat_score} | ${data.timestamp}`;
+                    const list = document.getElementById('alertsList');
+                    list.insertBefore(alertDiv, list.firstChild);
+
+                    document.getElementById('totalAlerts').textContent = parseInt(document.getElementById('totalAlerts').textContent) + 1;
+                }
+            });
+        }
+
+        // Auto-analyze every 5 seconds
+        setInterval(analyzeFrame, 5000);
+        analyzeFrame();
+    </script>
+</body>
+</html>
