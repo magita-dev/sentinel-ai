@@ -6,12 +6,16 @@ import os
 from datetime import datetime
 from modules.database import Database
 from modules.detector import ThreatDetector
+from modules.safety_monitor import SafetyMonitor
+from modules.alert_dispatcher import AlertDispatcher
 
 app = Flask(__name__)
 CORS(app)
 
 db = Database()
 detector = ThreatDetector()
+safety_monitor = SafetyMonitor()
+dispatcher = AlertDispatcher()
 
 ENVIRONMENTS = {
     'office': {
@@ -70,10 +74,36 @@ def analyze():
     data = request.json
     env_type = data.get('env_type', 'office')
     frame_data = data.get('frame', '')
+    location = data.get('location', f'{ENVIRONMENTS[env_type]["name"]} - Camera 1')
+
+    # Run YOLO + behavioral analysis
     result = detector.analyze_frame(frame_data, env_type, ENVIRONMENTS[env_type]['rules'])
+
+    # Run safety monitoring (women + animal safety)
+    safety_alerts = safety_monitor.analyze_safety(
+        detector.tracker.tracks.values(), env_type, location
+    )
+
+    # Auto-dispatch HIGH/CRITICAL alerts to police
+    dispatches = []
+    for alert in safety_alerts:
+        if alert['severity'] in ['HIGH', 'CRITICAL']:
+            dispatch_result = dispatcher.dispatch(alert, env_type)
+            alert['dispatch_result'] = dispatch_result
+            dispatches.append(dispatch_result)
+            db.save_alert(env_type, alert)
+
+    result['safety_alerts'] = safety_alerts
+    result['dispatches'] = dispatches
+
     if result.get('threat_detected'):
         db.save_alert(env_type, result)
+
     return jsonify(result)
+
+@app.route('/api/dispatch_log', methods=['GET'])
+def get_dispatch_log():
+    return jsonify(dispatcher.get_dispatch_log())
 
 @app.route('/api/stats/<env_type>')
 def get_stats(env_type):

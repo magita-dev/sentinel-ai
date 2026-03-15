@@ -138,8 +138,18 @@
                     <div class="module-status">● ACTIVE</div>
                 </div>
                 <div class="module-box">
-                    <div class="module-icon">👥</div>
-                    <div class="module-name">People Counting</div>
+                    <div class="module-icon">👩</div>
+                    <div class="module-name">Women Safety Monitor</div>
+                    <div class="module-status">● ACTIVE</div>
+                </div>
+                <div class="module-box">
+                    <div class="module-icon">🐕</div>
+                    <div class="module-name">Animal Safety Monitor</div>
+                    <div class="module-status">● ACTIVE</div>
+                </div>
+                <div class="module-box">
+                    <div class="module-icon">🚔</div>
+                    <div class="module-name">Auto Police Dispatch</div>
                     <div class="module-status">● ACTIVE</div>
                 </div>
                 <div class="module-box">
@@ -222,7 +232,20 @@
                     }
                 }
 
-                if (data.threat_detected) {
+                // Show safety alerts and dispatches
+                if (data.safety_alerts && data.safety_alerts.length > 0) {
+                    data.safety_alerts.forEach(alert => {
+                        const alertDiv = document.createElement('div');
+                        alertDiv.className = `alert-item alert-${alert.severity}`;
+                        const dispatched = alert.dispatch_result ? `✅ Dispatched to ${alert.dispatch_result.authority}` : '';
+                        alertDiv.innerHTML = `
+                            <strong>${alert.alert_type.replace(/_/g,' ')}</strong> — ${alert.severity}<br>
+                            <small>${alert.detail}</small><br>
+                            ${dispatched ? `<small style="color:#64ffda">${dispatched}</small>` : ''}
+                        `;
+                        document.getElementById('alertsList').insertBefore(alertDiv, document.getElementById('alertsList').firstChild);
+                    });
+                }
                     const alertDiv = document.createElement('div');
                     alertDiv.className = `alert-item alert-${data.severity}`;
                     alertDiv.innerHTML = `<strong>${data.alert_type}</strong> — ${data.severity} | Score: ${data.threat_score} | ${data.timestamp}`;
