@@ -2,6 +2,7 @@ import cv2
 import numpy as np
 import base64
 from datetime import datetime
+from modules.tracker import SimpleTracker, BehaviorAnalyzer
 
 # Real YOLO integration using ultralytics
 try:
@@ -13,12 +14,13 @@ except Exception as e:
     YOLO_AVAILABLE = False
     print(f"⚠️ YOLO not available, using fallback: {e}")
 
-# YOLO class IDs for relevant objects
 VEHICLE_CLASSES = {2: 'car', 3: 'motorcycle', 5: 'bus', 7: 'truck', 1: 'bicycle'}
 PERSON_CLASS = 0
 
 class ThreatDetector:
     def __init__(self):
+        self.tracker = SimpleTracker()
+        self.behavior_analyzer = BehaviorAnalyzer()
         self.behavior_rules = {
             'office':    ['loitering', 'tailgating', 'after_hours', 'restricted_zone'],
             'mall':      ['abandoned_object', 'overcrowding', 'shoplifting', 'loitering'],
@@ -51,28 +53,36 @@ class ThreatDetector:
             vehicle_count = 0
             vehicles_detected = []
             detections = []
+            raw_detections = []  # for tracker
 
             for box in results.boxes:
                 cls_id = int(box.cls[0])
                 conf = float(box.conf[0])
+                bbox = box.xyxy[0].tolist()
                 if conf < 0.4:
                     continue
 
                 if cls_id == PERSON_CLASS:
                     people_count += 1
                     detections.append({'type': 'person', 'confidence': round(conf, 2)})
+                    raw_detections.append({'bbox': bbox, 'class': 'person'})
 
                 elif cls_id in VEHICLE_CLASSES:
                     vehicle_count += 1
                     vtype = VEHICLE_CLASSES[cls_id]
                     vehicles_detected.append(vtype)
                     detections.append({'type': vtype, 'confidence': round(conf, 2)})
+                    raw_detections.append({'bbox': bbox, 'class': vtype})
+
+            # Update tracker with real detections
+            tracks = self.tracker.update(raw_detections)
 
             return {
                 'people_count': people_count,
                 'vehicle_count': vehicle_count,
                 'vehicles_detected': vehicles_detected,
                 'detections': detections,
+                'tracks': tracks,
                 'yolo_active': True
             }
         except Exception as e:
@@ -101,25 +111,34 @@ class ThreatDetector:
 
         people_count = yolo_result['people_count']
         vehicle_count = yolo_result['vehicle_count']
+        tracks = yolo_result.get('tracks', [])
+
+        # Real behavioral analysis using tracker
+        behaviors = self.behavior_analyzer.analyze(tracks, env_type)
+        trajectories = self.behavior_analyzer.get_trajectory_data(tracks)
 
         # Calculate threat score
         threat_score = self.calculate_threat_score(
-            {'people': people_count, 'vehicles': vehicle_count}, env_type
+            {'people': people_count, 'vehicles': vehicle_count, 'behaviors': behaviors}, env_type
         )
 
-        # Detect anomalies
+        # Combine YOLO anomalies + behavioral anomalies
         anomalies = self._detect_anomalies(env_type, people_count, vehicle_count)
+        anomalies += [b['detail'] for b in behaviors]
 
         return {
             'people_count': people_count,
             'vehicle_count': vehicle_count,
+            'active_tracks': len(tracks),
             'vehicles_detected': yolo_result.get('vehicles_detected', []),
             'detections': yolo_result.get('detections', []),
+            'behaviors': behaviors,
+            'trajectories': trajectories,
             'yolo_active': yolo_result.get('yolo_active', False),
             'threat_score': threat_score,
             'anomalies': anomalies,
-            'threat_detected': threat_score > 50,
-            'alert_type': anomalies[0] if anomalies else 'Normal Activity',
+            'threat_detected': threat_score > 50 or any(b['severity'] == 'HIGH' for b in behaviors),
+            'alert_type': behaviors[0]['type'] if behaviors else (anomalies[0] if anomalies else 'Normal Activity'),
             'severity': 'HIGH' if threat_score > 70 else 'MEDIUM' if threat_score > 40 else 'LOW',
             'timestamp': datetime.now().strftime('%Y-%m-%d %H:%M:%S'),
             'recommendation': self._get_recommendation(env_type, threat_score)
@@ -129,6 +148,7 @@ class ThreatDetector:
         score = 0
         people = data.get('people', 0)
         vehicles = data.get('vehicles', 0)
+        behaviors = data.get('behaviors', [])
         hour = datetime.now().hour
 
         if hour >= 22 or hour <= 5:
@@ -139,6 +159,13 @@ class ThreatDetector:
             score += 10
         if vehicles > 5:
             score += 15
+
+        # Boost score based on real behavioral detections
+        for b in behaviors:
+            if b['severity'] == 'HIGH':
+                score += 25
+            elif b['severity'] == 'MEDIUM':
+                score += 15
 
         env_scores = {
             'office': 15 if hour >= 20 else 5,
