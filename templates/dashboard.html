@@ -122,6 +122,10 @@
         <!-- AI Modules -->
         <div class="card">
             <div class="card-title">🤖 AI MODULES STATUS</div>
+            <div style="margin-bottom:10px">
+                <span id="yoloStatus" style="color:#64ffda;font-size:0.9em">⏳ Initializing YOLOv8...</span>
+            </div>
+            <div id="detectionsList" style="margin-bottom:10px;min-height:30px"></div>
             <div class="modules-grid">
                 <div class="module-box">
                     <div class="module-icon">🚗</div>
@@ -198,6 +202,25 @@
                 document.getElementById('threatLabel').textContent = data.severity;
                 document.getElementById('threatLabel').style.color = data.severity === 'HIGH' ? '#ff4444' : data.severity === 'MEDIUM' ? '#ffaa00' : '#00d4ff';
                 document.getElementById('recommendation').textContent = data.recommendation;
+
+                // Show YOLO status
+                const yoloStatus = document.getElementById('yoloStatus');
+                if (yoloStatus) {
+                    yoloStatus.textContent = data.yolo_active ? '✅ YOLOv8 Active' : '⚠️ Simulation Mode';
+                    yoloStatus.style.color = data.yolo_active ? '#64ffda' : '#ffaa00';
+                }
+
+                // Show detections
+                if (data.detections && data.detections.length > 0) {
+                    const detList = document.getElementById('detectionsList');
+                    if (detList) {
+                        detList.innerHTML = data.detections.map(d =>
+                            `<span style="background:#0d1b2a;padding:4px 8px;border-radius:4px;margin:3px;display:inline-block;font-size:0.8em">
+                                ${d.type} (${Math.round(d.confidence * 100)}%)
+                            </span>`
+                        ).join('');
+                    }
+                }
 
                 if (data.threat_detected) {
                     const alertDiv = document.createElement('div');
