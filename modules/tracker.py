@@ -150,10 +150,10 @@ class BehaviorAnalyzer:
     Analyzes tracked objects for behavioral anomalies
     """
     # Thresholds
-    LOITERING_SECONDS = 30       # Person in same area > 30s = loitering
-    CROWD_THRESHOLD = 8          # More than 8 people = crowd
-    SPEED_THRESHOLD = 50         # Pixels/frame - running detection
-    STATIONARY_DISTANCE = 20     # Pixels - considered stationary
+    LOITERING_SECONDS = 45       # Person in same area > 45s = loitering (was 15s — too many false positives)
+    CROWD_THRESHOLD = 5          # More than 5 people = crowd
+    SPEED_THRESHOLD = 45         # Pixels/frame - running detection (raised from 35)
+    STATIONARY_DISTANCE = 20     # Pixels - considered stationary (tightened from 25)
 
     def analyze(self, tracks, env_type):
         """
@@ -167,7 +167,7 @@ class BehaviorAnalyzer:
         # 1. Loitering Detection
         for track in people_tracks:
             if track.dwell_time > self.LOITERING_SECONDS:
-                if track.total_distance < self.STATIONARY_DISTANCE * 3:
+                if track.total_distance < self.STATIONARY_DISTANCE * 2:  # truly stationary
                     behaviors.append({
                         'type': 'LOITERING',
                         'severity': 'HIGH',

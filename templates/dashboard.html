@@ -29,6 +29,13 @@
         .stat-box { background: #0d1b2a; border-radius: 8px; padding: 15px; text-align: center; }
         .stat-num { font-size: 2.5em; font-weight: 700; color: #00d4ff; }
         .stat-label { color: #8892b0; font-size: 0.85em; margin-top: 5px; }
+        /* Mood indicator */
+        .mood-box { background: #0d1b2a; border-radius: 8px; padding: 15px; text-align: center; border: 2px solid #1e3a5f; transition: border-color 0.5s; }
+        .mood-emoji { font-size: 2.5em; }
+        .mood-label { font-size: 0.85em; margin-top: 5px; font-weight: 700; }
+        /* Pulse dot */
+        @keyframes pulse { 0%,100%{transform:scale(1);opacity:1} 50%{transform:scale(1.4);opacity:0.6} }
+        .pulse-dot { display:inline-block; width:10px; height:10px; border-radius:50%; background:#ff4444; animation:pulse 1s infinite; margin-right:6px; }
         .threat-meter { margin: 15px 0; }
         .threat-label { display: flex; justify-content: space-between; margin-bottom: 8px; }
         .threat-bar { height: 12px; background: #0d1b2a; border-radius: 6px; overflow: hidden; }
@@ -62,6 +69,52 @@
     </style>
 </head>
 <body>
+    <!-- WEAPON DETECTED BANNER -->
+    <div id="weaponBanner" style="display:none;position:fixed;top:0;left:0;right:0;z-index:9999;
+        background:linear-gradient(90deg,#ff0000,#cc0000,#ff0000);
+        background-size:200% 100%;animation:bannerSlide 1s linear infinite;
+        padding:14px 20px;text-align:center;font-size:1.2em;font-weight:900;
+        color:#fff;letter-spacing:2px;border-bottom:3px solid #fff;
+        box-shadow:0 0 30px #ff000088">
+        🔫 &nbsp; WEAPON DETECTED — IMMEDIATE THREAT &nbsp; 🔫
+        <span id="weaponBannerDetail" style="font-size:0.8em;font-weight:400;margin-left:20px;opacity:0.9"></span>
+        <button onclick="clearWeaponBanner()" style="position:absolute;right:16px;top:50%;transform:translateY(-50%);
+            background:rgba(255,255,255,0.2);border:1px solid #fff;color:#fff;
+            padding:4px 12px;border-radius:4px;cursor:pointer;font-size:0.75em">DISMISS</button>
+    </div>
+    <style>
+        @keyframes bannerSlide { 0%{background-position:0%} 100%{background-position:200%} }
+        @keyframes flashScreen { 0%,100%{opacity:0} 50%{opacity:1} }
+    </style>
+    <!-- SCREEN FLASH OVERLAY -->
+    <div id="screenFlash" style="display:none;position:fixed;inset:0;z-index:9998;
+        background:#ff000033;pointer-events:none;animation:flashScreen 0.4s ease 3"></div>
+
+    <!-- SOS BANNER -->
+    <div id="sosBanner" style="display:none;position:fixed;top:0;left:0;right:0;z-index:9997;
+        background:linear-gradient(90deg,#ff6600,#ff0000,#ff6600);
+        background-size:200% 100%;animation:bannerSlide 0.8s linear infinite;
+        padding:12px 20px;text-align:center;font-size:1.1em;font-weight:900;
+        color:#fff;letter-spacing:2px;border-bottom:3px solid #fff;margin-top:52px">
+        🆘 &nbsp; SOS / PANIC GESTURE DETECTED — IMMEDIATE RESPONSE NEEDED &nbsp; 🆘
+        <button onclick="document.getElementById('sosBanner').style.display='none'"
+            style="position:absolute;right:16px;top:50%;transform:translateY(-50%);
+            background:rgba(255,255,255,0.2);border:1px solid #fff;color:#fff;
+            padding:4px 12px;border-radius:4px;cursor:pointer;font-size:0.75em">DISMISS</button>
+    </div>
+
+    <!-- STAMPEDE BANNER -->
+    <div id="stampedeBanner" style="display:none;position:fixed;top:0;left:0;right:0;z-index:9996;
+        background:linear-gradient(90deg,#cc0000,#880000,#cc0000);
+        background-size:200% 100%;animation:bannerSlide 1s linear infinite;
+        padding:12px 20px;text-align:center;font-size:1.1em;font-weight:900;
+        color:#fff;letter-spacing:2px;border-bottom:3px solid #fff;margin-top:104px">
+        🚨 &nbsp; STAMPEDE / MASS PANIC RISK DETECTED &nbsp; 🚨
+        <button onclick="document.getElementById('stampedeBanner').style.display='none'"
+            style="position:absolute;right:16px;top:50%;transform:translateY(-50%);
+            background:rgba(255,255,255,0.2);border:1px solid #fff;color:#fff;
+            padding:4px 12px;border-radius:4px;cursor:pointer;font-size:0.75em">DISMISS</button>
+    </div>
     <div class="topbar">
         <div class="brand">⚡ SENTINEL AI</div>
         <div class="env-badge">{{ env.icon }} {{ env.name }}</div>
@@ -71,16 +124,20 @@
     <div class="main">
         <!-- Video Feed -->
         <div class="card">
-            <div class="card-title">📹 LIVE VIDEO FEED</div>
-            <div class="video-feed" id="videoFeed">
+            <div class="card-title">📹 LIVE WEBCAM FEED - YOLOv8 Active</div>
+            <div class="video-feed" id="videoFeed" style="position:relative;background:#000;border-radius:8px;overflow:hidden;">
                 <div class="live-badge">● LIVE</div>
-                <div class="video-placeholder">
-                    <div class="icon">📷</div>
-                    <div>Camera Feed Active</div>
-                    <div style="font-size:0.8em;margin-top:5px;color:#64ffda">YOLO Detection Running</div>
+                <img src="/video_feed" style="width:100%;height:100%;object-fit:cover;"
+                     onerror="this.style.display='none';document.getElementById('noCamera').style.display='flex'">
+                <div id="noCamera" style="display:none;position:absolute;inset:0;align-items:center;justify-content:center;flex-direction:column;color:#8892b0">
+                    <div style="font-size:3em">📷</div>
+                    <div>No camera detected</div>
+                    <div style="font-size:0.8em;color:#64ffda;margin-top:5px">Running in simulation mode</div>
                 </div>
             </div>
             <button class="analyze-btn" onclick="analyzeFrame()">🔍 ANALYZE FRAME</button>
+            <button onclick="takeSnapshot()" style="width:100%;background:#0d1b2a;color:#64ffda;border:1px solid #64ffda;padding:10px;border-radius:8px;font-size:0.95em;cursor:pointer;margin-top:8px;font-weight:700">📸 TAKE SNAPSHOT</button>
+            <a id="snapshotLink" download="sentinel_snapshot.jpg" style="display:none"></a>
         </div>
 
         <!-- Stats -->
@@ -102,6 +159,18 @@
                 <div class="stat-box">
                     <div class="stat-num" id="highAlerts" style="color:#ff4444">{{ stats.high_severity }}</div>
                     <div class="stat-label">High Severity</div>
+                </div>
+            </div>
+            <!-- Crowd Mood + Live Incidents row -->
+            <div style="display:grid;grid-template-columns:1fr 1fr;gap:15px;margin-top:15px">
+                <div class="mood-box" id="moodBox">
+                    <div class="mood-emoji" id="moodEmoji">😐</div>
+                    <div class="mood-label" id="moodLabel" style="color:#8892b0">CROWD MOOD: CALM</div>
+                </div>
+                <div class="stat-box" style="display:flex;flex-direction:column;justify-content:center">
+                    <div style="font-size:0.8em;color:#8892b0;margin-bottom:4px"><span class="pulse-dot"></span>LIVE INCIDENTS</div>
+                    <div class="stat-num" id="liveIncidentCount" style="color:#ff4444">0</div>
+                    <div class="stat-label">This Session</div>
                 </div>
             </div>
             <div class="threat-meter">
@@ -180,7 +249,200 @@
 
         <!-- Recent Alerts -->
         <div class="card full-width">
-            <div class="card-title">🚨 RECENT ALERTS</div>
+            <div class="card-title">🧠 LIVE BEHAVIOR ANALYTICS</div>
+            <div id="behaviorsList" style="min-height:50px;color:#8892b0;font-size:0.9em">
+                Waiting for behavioral data...
+            </div>
+        </div>
+
+        <div class="card full-width">
+            <div class="card-title">🔍 PATTERN RECOGNITION</div>
+            <div id="patternsList" style="min-height:50px;color:#8892b0;font-size:0.9em">
+                Analyzing movement patterns...
+            </div>
+        </div>
+
+        <!-- ANPR Panel -->
+        <div class="card full-width">
+            <div class="card-title">🚗 ANPR - NUMBER PLATE RECOGNITION</div>
+            <div style="display:grid;grid-template-columns:1fr 1fr;gap:20px">
+                <div>
+                    <div style="color:#8892b0;font-size:0.85em;margin-bottom:8px">LIVE DETECTIONS</div>
+                    <div id="plateDetections" style="min-height:40px;color:#64ffda;font-size:1.1em;font-weight:700">Scanning...</div>
+                </div>
+                <div>
+                    <div style="color:#8892b0;font-size:0.85em;margin-bottom:8px">PLATE LOG</div>
+                    <div id="plateLog" style="max-height:150px;overflow-y:auto;font-size:0.85em"></div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Mask / Weapon / Thief Detection -->
+        <div class="card full-width">
+            <div class="card-title">🛡️ ADVANCED THREAT DETECTION</div>
+            <div style="display:grid;grid-template-columns:1fr 1fr 1fr 1fr;gap:20px">
+                <!-- Mask Compliance -->
+                <div>
+                    <div style="color:#00d4ff;font-size:0.85em;font-weight:700;margin-bottom:8px">😷 MASK COMPLIANCE</div>
+                    <div id="maskCompliance" style="background:#0d1b2a;border-radius:8px;padding:12px;text-align:center">
+                        <div id="maskPct" style="font-size:2em;font-weight:700;color:#64ffda">—</div>
+                        <div style="color:#8892b0;font-size:0.8em">Compliance Rate</div>
+                        <div id="maskDetail" style="color:#8892b0;font-size:0.8em;margin-top:6px">Waiting for data...</div>
+                    </div>
+                </div>
+                <!-- Weapon Alerts -->
+                <div>
+                    <div style="color:#ff4444;font-size:0.85em;font-weight:700;margin-bottom:8px">🔫 WEAPON DETECTION</div>
+                    <div id="weaponAlerts" style="max-height:120px;overflow-y:auto">
+                        <div style="color:#8892b0;font-size:0.85em">No weapons detected</div>
+                    </div>
+                </div>
+                <!-- Thief Alerts -->
+                <div>
+                    <div style="color:#ffaa00;font-size:0.85em;font-weight:700;margin-bottom:8px">🕵️ THEFT DETECTION</div>
+                    <div id="thiefAlerts" style="max-height:120px;overflow-y:auto">
+                        <div style="color:#8892b0;font-size:0.85em">No suspicious activity</div>
+                    </div>
+                </div>
+                <!-- Face Auth -->
+                <div>
+                    <div style="color:#7b2ff7;font-size:0.85em;font-weight:700;margin-bottom:8px">👤 FACE AUTHORIZATION</div>
+                    <div id="faceAuthList" style="max-height:120px;overflow-y:auto">
+                        <div style="color:#8892b0;font-size:0.85em">Scanning faces...</div>
+                    </div>
+                    <div style="margin-top:8px;display:flex;gap:6px;flex-wrap:wrap">
+                        <input id="faceRegName" type="text" placeholder="Person name"
+                            style="background:#0d1b2a;color:#ccd6f6;border:1px solid #1e3a5f;padding:5px 8px;border-radius:6px;font-size:0.8em;flex:1;min-width:80px">
+                        <button onclick="registerFaceLive()"
+                            style="background:#7b2ff722;color:#7b2ff7;border:1px solid #7b2ff7;padding:5px 10px;border-radius:6px;cursor:pointer;font-size:0.8em;white-space:nowrap">
+                            📸 Register Live
+                        </button>
+                    </div>
+                    <div style="margin-top:6px">
+                        <input type="file" id="faceImageUpload" accept="image/*" style="display:none" onchange="registerFaceFromFile()">
+                        <button onclick="document.getElementById('faceImageUpload').click()"
+                            style="background:#00d4ff11;color:#00d4ff;border:1px solid #00d4ff44;padding:4px 10px;border-radius:6px;cursor:pointer;font-size:0.75em;width:100%">
+                            📁 Register from Image
+                        </button>
+                    </div>
+                    <div id="faceRegMsg" style="margin-top:5px;font-size:0.78em;color:#64ffda"></div>
+                    <div id="faceRegisteredList" style="margin-top:6px;font-size:0.78em"></div>
+                </div>
+            </div>
+        </div>
+
+        <!-- File Upload Analysis -->
+        <div class="card full-width">
+            <div class="card-title">📁 FILE ANALYSIS — Upload Image or Video</div>
+            <div style="display:grid;grid-template-columns:1fr 1fr;gap:24px">
+                <!-- Image Upload -->
+                <div>
+                    <div style="color:#00d4ff;font-size:0.85em;font-weight:700;margin-bottom:8px">🖼️ IMAGE ANALYSIS</div>
+                    <input type="file" id="imageUpload" accept="image/*" style="display:none" onchange="analyzeUploadedImage()">
+                    <button onclick="document.getElementById('imageUpload').click()"
+                        style="background:#00d4ff22;color:#00d4ff;border:1px solid #00d4ff;padding:10px 20px;border-radius:8px;cursor:pointer;width:100%;font-size:0.95em">
+                        📤 Upload Image
+                    </button>
+                    <div id="imageResult" style="margin-top:12px"></div>
+                    <img id="imageAnnotated" src="" style="display:none;width:100%;border-radius:8px;margin-top:10px;border:1px solid #1e3a5f">
+                </div>
+                <!-- Video Upload — Live Stream -->
+                <div>
+                    <div style="color:#7b2ff7;font-size:0.85em;font-weight:700;margin-bottom:8px">🎥 VIDEO ANALYSIS — LIVE DETECTION</div>
+                    <input type="file" id="videoUpload" accept="video/*" style="display:none" onchange="startVideoStream()">
+                    <div style="display:flex;gap:8px;margin-bottom:10px">
+                        <button onclick="document.getElementById('videoUpload').click()"
+                            style="background:#7b2ff722;color:#7b2ff7;border:1px solid #7b2ff7;padding:10px 20px;border-radius:8px;cursor:pointer;flex:1;font-size:0.95em">
+                            📤 Upload & Stream
+                        </button>
+                        <button onclick="stopVideoStream()" id="stopVideoBtn" style="display:none;
+                            background:#ff444422;color:#ff4444;border:1px solid #ff4444;padding:10px 16px;border-radius:8px;cursor:pointer;font-size:0.9em">
+                            ⏹ Stop
+                        </button>
+                    </div>
+                    <!-- Live stream player -->
+                    <div id="videoStreamContainer" style="display:none;position:relative;background:#000;border-radius:8px;overflow:hidden;border:2px solid #7b2ff7">
+                        <div style="position:absolute;top:8px;left:8px;background:#7b2ff7;color:#fff;padding:3px 10px;border-radius:4px;font-size:0.75em;font-weight:700;z-index:2">● ANALYZING</div>
+                        <img id="videoStreamImg" src="" style="width:100%;display:block">
+                    </div>
+                    <!-- Progress bar -->
+                    <div id="videoProgressBar" style="display:none;margin-top:8px">
+                        <div style="display:flex;justify-content:space-between;margin-bottom:4px">
+                            <span style="color:#8892b0;font-size:0.8em" id="videoProgressLabel">Processing...</span>
+                            <span style="color:#7b2ff7;font-size:0.8em" id="videoProgressPct">0%</span>
+                        </div>
+                        <div style="background:#0d1b2a;border-radius:4px;height:6px">
+                            <div id="videoProgressFill" style="background:#7b2ff7;height:6px;border-radius:4px;width:0%;transition:width 0.3s"></div>
+                        </div>
+                    </div>
+                    <!-- Live alerts from video -->
+                    <div id="videoAlertsFeed" style="margin-top:10px;max-height:150px;overflow-y:auto"></div>
+                    <!-- Final summary -->
+                    <div id="videoSummary" style="margin-top:10px"></div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Forensic Evidence Log -->
+        <div class="card full-width">
+            <div class="card-title">🗂️ FORENSIC EVIDENCE LOG</div>
+            <div style="display:flex;gap:10px;margin-bottom:12px;flex-wrap:wrap;align-items:center">
+                <select id="forensicFilterSeverity" onchange="loadForensicLog()" style="background:#0d1b2a;color:#ccd6f6;border:1px solid #1e3a5f;padding:6px 10px;border-radius:6px">
+                    <option value="">All Severities</option>
+                    <option value="CRITICAL">CRITICAL</option>
+                    <option value="HIGH">HIGH</option>
+                    <option value="MEDIUM">MEDIUM</option>
+                    <option value="LOW">LOW</option>
+                </select>
+                <select id="forensicFilterCategory" onchange="loadForensicLog()" style="background:#0d1b2a;color:#ccd6f6;border:1px solid #1e3a5f;padding:6px 10px;border-radius:6px">
+                    <option value="">All Categories</option>
+                    <option value="weapon">🔫 Weapon</option>
+                    <option value="behavior">🧠 Behavior</option>
+                    <option value="theft">🕵️ Theft</option>
+                    <option value="safety">🛡️ Safety</option>
+                    <option value="pattern">🔍 Pattern</option>
+                </select>
+                <input id="forensicSearch" type="text" oninput="loadForensicLog()" placeholder="Search events..." style="background:#0d1b2a;color:#ccd6f6;border:1px solid #1e3a5f;padding:6px 10px;border-radius:6px;min-width:160px">
+                <button onclick="loadForensicLog()" style="background:#00d4ff22;color:#00d4ff;border:1px solid #00d4ff;padding:6px 14px;border-radius:6px;cursor:pointer">🔄 Refresh</button>
+                <button onclick="exportForensicCSV()" style="background:#7b2ff722;color:#7b2ff7;border:1px solid #7b2ff7;padding:6px 14px;border-radius:6px;cursor:pointer">⬇️ Export CSV</button>
+                <span id="forensicCount" style="color:#8892b0;font-size:0.85em;margin-left:auto"></span>
+            </div>
+            <div style="overflow-x:auto">
+                <table id="forensicTable" style="width:100%;border-collapse:collapse;font-size:0.85em">
+                    <thead>
+                        <tr style="color:#00d4ff;border-bottom:2px solid #1e3a5f">
+                            <th style="padding:8px;text-align:left;white-space:nowrap">ID</th>
+                            <th style="padding:8px;text-align:left;white-space:nowrap">Timestamp</th>
+                            <th style="padding:8px;text-align:left;white-space:nowrap">Category</th>
+                            <th style="padding:8px;text-align:left;white-space:nowrap">Event Type</th>
+                            <th style="padding:8px;text-align:left;white-space:nowrap">Detail</th>
+                            <th style="padding:8px;text-align:left;white-space:nowrap">Camera</th>
+                            <th style="padding:8px;text-align:left;white-space:nowrap">Person ID</th>
+                            <th style="padding:8px;text-align:left;white-space:nowrap">Zone</th>
+                            <th style="padding:8px;text-align:left;white-space:nowrap">Severity</th>
+                            <th style="padding:8px;text-align:center;white-space:nowrap">Evidence</th>
+                        </tr>
+                    </thead>
+                    <tbody id="forensicTableBody">
+                        <tr><td colspan="10" style="color:#8892b0;text-align:center;padding:20px">Loading forensic records...</td></tr>
+                    </tbody>
+                </table>
+            </div>
+            <!-- Incident Detail Modal -->
+            <div id="incidentModal" style="display:none;position:fixed;inset:0;background:#000a;z-index:999;align-items:center;justify-content:center">
+                <div style="background:#112240;border:1px solid #00d4ff;border-radius:12px;padding:24px;max-width:640px;width:90%;position:relative;max-height:90vh;overflow-y:auto">
+                    <button onclick="closeModal()" style="position:absolute;top:12px;right:16px;background:none;border:none;color:#8892b0;font-size:1.4em;cursor:pointer">✕</button>
+                    <div class="card-title" id="modalTitle">Incident Detail</div>
+                    <div id="modalBody" style="margin-top:10px;font-size:0.9em;color:#ccd6f6;line-height:1.8"></div>
+                    <img id="modalSnapshot" src="" alt="Snapshot" style="display:none;width:100%;border-radius:8px;margin-top:12px;border:1px solid #1e3a5f">
+                    <video id="modalVideo" controls style="display:none;width:100%;border-radius:8px;margin-top:12px;border:1px solid #1e3a5f"></video>
+                </div>
+            </div>
+        </div>
+
+        <!-- Recent Alerts & Dispatches -->
+        <div class="card full-width">
+            <div class="card-title">🚨 RECENT ALERTS & DISPATCHES</div>
             <div class="alerts-list" id="alertsList">
                 {% if alerts %}
                     {% for alert in alerts %}
@@ -197,6 +459,17 @@
 
     <script>
         const ENV_TYPE = '{{ env_type }}';
+
+        // ── Browser Notifications ─────────────────────────────────────────
+        let _lastAlertCount = 0;
+        if ('Notification' in window && Notification.permission === 'default') {
+            Notification.requestPermission();
+        }
+        function sendBrowserNotification(title, body, icon) {
+            if (Notification.permission === 'granted') {
+                new Notification(title, { body: body, icon: icon || '/static/icon.png' });
+            }
+        }
 
         function analyzeFrame() {
             fetch('/api/analyze', {
@@ -246,12 +519,13 @@
                         document.getElementById('alertsList').insertBefore(alertDiv, document.getElementById('alertsList').firstChild);
                     });
                 }
+
+                if (data.threat_detected) {
                     const alertDiv = document.createElement('div');
                     alertDiv.className = `alert-item alert-${data.severity}`;
                     alertDiv.innerHTML = `<strong>${data.alert_type}</strong> — ${data.severity} | Score: ${data.threat_score} | ${data.timestamp}`;
                     const list = document.getElementById('alertsList');
                     list.insertBefore(alertDiv, list.firstChild);
-
                     document.getElementById('totalAlerts').textContent = parseInt(document.getElementById('totalAlerts').textContent) + 1;
                 }
             });
@@ -260,6 +534,591 @@
         // Auto-analyze every 5 seconds
         setInterval(analyzeFrame, 5000);
         analyzeFrame();
+
+        // ── Forensic Log ──────────────────────────────────────────────────
+        // ── Category classification ───────────────────────────────────────
+        function classifyEvent(eventType) {
+            const t = (eventType || '').toLowerCase();
+            if (t.includes('gun') || t.includes('weapon') || t.includes('knife') || t.includes('firearm') || t.includes('bat') || t.includes('scissors'))
+                return { label: '🔫 Weapon',   color: '#ff4444', key: 'weapon' };
+            if (t.includes('theft') || t.includes('grab') || t.includes('concealment') || t.includes('loitering near') || t.includes('distraction') || t.includes('id card') || t.includes('thief') || t.includes('shoplifting'))
+                return { label: '🕵️ Theft',    color: '#ffaa00', key: 'theft' };
+            if (t.includes('fight') || t.includes('aggressive') || t.includes('hands raised') || t.includes('fallen') || t.includes('pose') || t.includes('pattern') || t.includes('repeated zone') || t.includes('loitering'))
+                return { label: '🔍 Pattern',  color: '#7b2ff7', key: 'pattern' };            if (t.includes('mask') || t.includes('overcrowd') || t.includes('restricted') || t.includes('after hours') || t.includes('safety') || t.includes('dispatch') || t.includes('women') || t.includes('animal'))
+                return { label: '🛡️ Safety',   color: '#00d4ff', key: 'safety' };
+            if (t.includes('loitering') || t.includes('behavior') || t.includes('entry') || t.includes('intrusion') || t.includes('crowd'))
+                return { label: '🧠 Behavior', color: '#64ffda', key: 'behavior' };
+            return { label: '📋 General',  color: '#8892b0', key: 'general' };
+        }
+
+        function loadForensicLog() {
+            const severity = document.getElementById('forensicFilterSeverity').value;
+            const category = document.getElementById('forensicFilterCategory').value;
+            const search   = (document.getElementById('forensicSearch').value || '').toLowerCase();
+            let url = `/api/forensics/incidents?env_type=${ENV_TYPE}&limit=100`;
+            if (severity) url += `&severity=${severity}`;
+
+            fetch(url).then(r => r.json()).then(allIncidents => {
+                // Client-side category + search filter
+                let incidents = allIncidents;
+                if (category) incidents = incidents.filter(i => classifyEvent(i.event_type).key === category);
+                if (search)   incidents = incidents.filter(i =>
+                    (i.event_type||'').toLowerCase().includes(search) ||
+                    (i.person_id||'').toLowerCase().includes(search) ||
+                    (i.camera_id||'').toLowerCase().includes(search) ||
+                    (i.zone||'').toLowerCase().includes(search)
+                );
+
+                document.getElementById('forensicCount').textContent = `${incidents.length} record${incidents.length !== 1 ? 's' : ''}`;
+
+                const tbody = document.getElementById('forensicTableBody');
+                if (!incidents.length) {
+                    tbody.innerHTML = '<tr><td colspan="10" style="color:#8892b0;text-align:center;padding:20px">No forensic records match the current filters.</td></tr>';
+                    return;
+                }
+                tbody.innerHTML = incidents.map(inc => {
+                    const sevColor = inc.severity === 'CRITICAL' ? '#ff0000' : inc.severity === 'HIGH' ? '#ff4444' : inc.severity === 'MEDIUM' ? '#ffaa00' : '#00d4ff';
+                    const cat = classifyEvent(inc.event_type);
+                    let extra = {};
+                    try { extra = typeof inc.extra === 'string' ? JSON.parse(inc.extra) : (inc.extra || {}); } catch(e) {}
+                    const detail = extra.detail || extra.message || '—';
+                    const evidence = [];
+                    if (inc.snapshot_path) evidence.push('📸');
+                    if (inc.video_path)    evidence.push('🎥');
+                    return `<tr style="border-bottom:1px solid #1e3a5f;cursor:pointer" onclick="showIncident(${inc.id})" onmouseover="this.style.background='#1e3a5f33'" onmouseout="this.style.background=''">
+                        <td style="padding:8px;color:#64ffda;white-space:nowrap">#${inc.id}</td>
+                        <td style="padding:8px;color:#8892b0;white-space:nowrap;font-size:0.82em">${inc.timestamp}</td>
+                        <td style="padding:8px;white-space:nowrap"><span style="color:${cat.color};font-size:0.8em;background:${cat.color}22;padding:2px 8px;border-radius:10px">${cat.label}</span></td>
+                        <td style="padding:8px;color:#ccd6f6;font-weight:600;white-space:nowrap">${inc.event_type}</td>
+                        <td style="padding:8px;color:#8892b0;max-width:200px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap" title="${detail}">${detail}</td>
+                        <td style="padding:8px;color:#8892b0;white-space:nowrap;font-size:0.82em">${inc.camera_id}</td>
+                        <td style="padding:8px;color:#8892b0;white-space:nowrap">${inc.person_id}</td>
+                        <td style="padding:8px;color:#8892b0;white-space:nowrap">${inc.zone || '—'}</td>
+                        <td style="padding:8px;white-space:nowrap"><span style="color:${sevColor};font-weight:700;background:${sevColor}22;padding:2px 8px;border-radius:10px">${inc.severity}</span></td>
+                        <td style="padding:8px;text-align:center;white-space:nowrap">${evidence.join(' ') || '—'}</td>
+                    </tr>`;
+                }).join('');
+            });
+        }
+
+        function showIncident(id) {
+            fetch(`/api/forensics/incidents/${id}`).then(r => r.json()).then(inc => {
+                const cat = classifyEvent(inc.event_type);
+                const sevColor = inc.severity === 'CRITICAL' ? '#ff0000' : inc.severity === 'HIGH' ? '#ff4444' : inc.severity === 'MEDIUM' ? '#ffaa00' : '#00d4ff';
+                document.getElementById('modalTitle').textContent = `🗂️ Incident #${inc.id} — ${inc.event_type}`;
+                let extra = {};
+                try { extra = typeof inc.extra === 'string' ? JSON.parse(inc.extra) : (inc.extra || {}); } catch(e) {}
+                const detail = extra.detail || extra.message || '—';
+                document.getElementById('modalBody').innerHTML = `
+                    <div style="margin-bottom:10px">
+                        <span style="color:${cat.color};background:${cat.color}22;padding:3px 10px;border-radius:10px;font-size:0.85em">${cat.label}</span>
+                        <span style="color:${sevColor};background:${sevColor}22;padding:3px 10px;border-radius:10px;font-size:0.85em;margin-left:8px">${inc.severity}</span>
+                    </div>
+                    <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px">
+                        <div><span style="color:#8892b0">Timestamp:</span> ${inc.timestamp}</div>
+                        <div><span style="color:#8892b0">Camera:</span> ${inc.camera_id}</div>
+                        <div><span style="color:#8892b0">Person ID:</span> ${inc.person_id}</div>
+                        <div><span style="color:#8892b0">Zone:</span> ${inc.zone || '—'}</div>
+                        <div><span style="color:#8892b0">Duration:</span> ${inc.duration || '—'}</div>
+                        <div><span style="color:#8892b0">Crowd Size:</span> ${inc.crowd_size}</div>
+                    </div>
+                    ${detail !== '—' ? `<div style="margin-top:12px;padding:10px;background:#0d1b2a;border-radius:6px;color:#ccd6f6;font-size:0.9em"><span style="color:#8892b0">Detail:</span> ${detail}</div>` : ''}
+                    ${inc.snapshot_path ? `<div style="margin-top:8px;color:#64ffda;font-size:0.8em">📁 ${inc.snapshot_path}</div>` : ''}
+                `;
+                const snap = document.getElementById('modalSnapshot');
+                const vid  = document.getElementById('modalVideo');
+                if (inc.snapshot_path) {
+                    snap.src = `/api/forensics/snapshot/${inc.id}`;
+                    snap.style.display = 'block';
+                    snap.onerror = () => snap.style.display = 'none';
+                } else {
+                    snap.style.display = 'none';
+                }
+                if (inc.video_path) {
+                    vid.src = `/api/forensics/video/${inc.id}`;
+                    vid.style.display = 'block';
+                } else {
+                    vid.style.display = 'none';
+                }
+                document.getElementById('incidentModal').style.display = 'flex';
+            });
+        }
+
+        function closeModal() {
+            document.getElementById('incidentModal').style.display = 'none';
+        }
+
+        function exportForensicCSV() {
+            fetch(`/api/forensics/incidents?env_type=${ENV_TYPE}&limit=500`)
+                .then(r => r.json()).then(incidents => {
+                    if (!incidents.length) { alert('No incidents to export.'); return; }
+                    const headers = ['id','timestamp','event_type','camera_id','person_id','duration','severity','zone','crowd_size','location_lat','location_lon','snapshot_path'];
+                    const rows = incidents.map(i => headers.map(h => `"${(i[h]||'').toString().replace(/"/g,'""')}"`).join(','));
+                    const csv = [headers.join(','), ...rows].join('\n');
+                    const blob = new Blob([csv], {type:'text/csv'});
+                    const a = document.createElement('a');
+                    a.href = URL.createObjectURL(blob);
+                    a.download = `sentinel_forensics_${ENV_TYPE}_${new Date().toISOString().slice(0,10)}.csv`;
+                    a.click();
+                });
+        }
+
+        // Load forensic log on page load and refresh every 15s
+        loadForensicLog();
+        setInterval(loadForensicLog, 15000);
+
+        // Pull live webcam detections every 2 seconds
+        function pollDetections() {
+            fetch('/api/webcam/detections')
+                .then(r => r.json())
+                .then(data => {
+                    // ── Smoothed counts ──────────────────────────────────
+                    document.getElementById('peopleCount').textContent  = data.people_count  || 0;
+                    document.getElementById('vehicleCount').textContent = data.vehicle_count || 0;
+
+                    // ── Live threat level ────────────────────────────────
+                    const tScore = data.threat_score || 10;
+                    const tLevel = data.threat_level || 'LOW';
+                    document.getElementById('threatFill').style.width = tScore + '%';
+                    const tLabel = document.getElementById('threatLabel');
+                    tLabel.textContent = tLevel;
+                    tLabel.style.color = tLevel === 'CRITICAL' ? '#ff0000' : tLevel === 'HIGH' ? '#ff4444' : tLevel === 'MEDIUM' ? '#ffaa00' : '#00d4ff';
+                    // Update mood + live incident counter
+                    updateMood(tLevel, (data.patterns || []).length);
+                    const highCount = (data.patterns||[]).filter(p=>p.severity==='HIGH').length + (data.weapon_alerts||[]).length;
+                    if (highCount > 0) { _sessionIncidents += highCount; document.getElementById('liveIncidentCount').textContent = _sessionIncidents; }
+
+                    // ── Behaviors ────────────────────────────────────────
+                    const behaviorDiv = document.getElementById('behaviorsList');
+                    if (data.behaviors && data.behaviors.length > 0) {
+                        behaviorDiv.innerHTML = data.behaviors.map(b => `
+                            <div class="alert-item alert-${b.severity}" style="margin-bottom:6px">
+                                <strong>🧠 ${b.type.replace(/_/g,' ')}</strong> — ${b.severity}<br>
+                                <small>${b.detail}</small>
+                            </div>`).join('');
+                        data.behaviors.filter(b => b.severity === 'HIGH').forEach(b => {
+                            sendBrowserNotification('⚠ SENTINEL AI Alert', b.detail || b.type, null);
+                            addAlertToList(b.type, b.severity, b.detail);
+                        });
+                    } else {
+                        behaviorDiv.innerHTML = '<span style="color:#8892b0">No behavioral anomalies detected</span>';
+                    }
+
+                    // ── Patterns ─────────────────────────────────────────
+                    const patternDiv = document.getElementById('patternsList');
+                    if (data.patterns && data.patterns.length > 0) {
+                        const filtered = data.patterns.filter(p => p.pattern !== 'TAILGATING');
+                        patternDiv.innerHTML = filtered.length ? filtered.map(p => `
+                            <div class="alert-item alert-${p.severity}" style="margin-bottom:6px">
+                                <strong>🔍 ${p.pattern.replace(/_/g,' ')}</strong> — ${p.severity}
+                                ${p.source === 'mediapipe' ? '<span style="color:#7b2ff7;font-size:0.75em"> [MediaPipe ML]</span>' : ''}
+                                | Track ID: ${p.track_id || 'Group'}<br>
+                                <small>${p.detail}</small>
+                            </div>`).join('') : '<span style="color:#8892b0">No suspicious patterns detected</span>';
+                        filtered.filter(p => p.severity === 'HIGH').forEach(p => {
+                            sendBrowserNotification('🚨 SENTINEL AI — ' + p.pattern.replace(/_/g,' '), p.detail || '', null);
+                            addAlertToList(p.pattern, p.severity, p.detail,
+                                p.source === 'mediapipe' ? ' <small style="color:#7b2ff7">[ML]</small>' : '');
+                        });
+                    } else {
+                        patternDiv.innerHTML = '<span style="color:#8892b0">No suspicious patterns detected</span>';
+                    }
+
+                    // ── ANPR plates ──────────────────────────────────────
+                    if (data.plates && data.plates.length > 0) {
+                        document.getElementById('plateDetections').innerHTML = data.plates.map(p =>
+                            `<span style="background:${p.watchlisted ? '#ff444433' : '#00d4ff22'};
+                             border:1px solid ${p.watchlisted ? '#ff4444' : '#00d4ff'};
+                             padding:4px 12px;border-radius:4px;margin:3px;display:inline-block">
+                             ${p.text} ${p.watchlisted ? '⚠️ WATCHLIST' : '✅'}
+                             </span>`).join('');
+                    }
+                    if (data.plate_log && data.plate_log.length > 0) {
+                        document.getElementById('plateLog').innerHTML = data.plate_log.map(p =>
+                            `<div style="padding:4px 0;border-bottom:1px solid #1e3a5f;color:${p.watchlisted ? '#ff4444' : '#8892b0'}">
+                             ${p.watchlisted ? '⚠️' : '🚗'} <strong>${p.plate}</strong> — seen ${p.count}x — last: ${p.last_seen}
+                             </div>`).join('');
+                    }
+
+                    // ── Safety alerts ────────────────────────────────────
+                    if (data.safety_alerts && data.safety_alerts.length > 0) {
+                        data.safety_alerts.forEach(alert => {
+                            const dispatched = alert.dispatch_result
+                                ? `<br><small style="color:#64ffda">✅ Dispatched to ${alert.dispatch_result.authority}</small>` : '';
+                            addAlertToList(alert.alert_type || alert.type, alert.severity, alert.detail, dispatched);
+                        });
+                    }
+
+                    // ── Mask compliance ──────────────────────────────────
+                    if (data.mask_compliance) {
+                        const c = data.mask_compliance;
+                        const pct = c.compliance_pct != null ? c.compliance_pct : 100;
+                        document.getElementById('maskPct').textContent = pct + '%';
+                        document.getElementById('maskPct').style.color = pct >= 80 ? '#64ffda' : pct >= 50 ? '#ffaa00' : '#ff4444';
+                        document.getElementById('maskDetail').textContent =
+                            `${c.masked || 0} masked / ${c.unmasked || 0} unmasked (${c.total || 0} people)`;
+                    }
+
+                    // ── Weapon alerts ────────────────────────────────────
+                    if (data.weapon_alerts && data.weapon_alerts.length > 0) {
+                        document.getElementById('weaponAlerts').innerHTML = data.weapon_alerts.map(w =>
+                            `<div class="alert-item alert-${w.severity}" style="margin-bottom:4px;font-size:0.82em">
+                                <strong>⚠️ ${w.type.replace(/_/g,' ')}</strong><br>
+                                <small>${w.detail}</small>
+                            </div>`).join('');
+                        data.weapon_alerts.forEach(w => {
+                            addAlertToList(w.type, w.severity, w.detail);
+                            triggerWeaponAlert(w);
+                        });
+                    } else {
+                        document.getElementById('weaponAlerts').innerHTML = '<div style="color:#8892b0;font-size:0.85em">No weapons detected</div>';
+                        clearWeaponBanner();
+                    }
+
+                    // ── Thief alerts ─────────────────────────────────────
+                    if (data.thief_alerts && data.thief_alerts.length > 0) {
+                        document.getElementById('thiefAlerts').innerHTML = data.thief_alerts.map(t =>
+                            `<div class="alert-item alert-${t.severity}" style="margin-bottom:4px;font-size:0.82em">
+                                <strong>🕵️ ${t.type.replace(/_/g,' ')}</strong><br>
+                                <small>${t.detail}</small>
+                            </div>`).join('');
+                        data.thief_alerts.forEach(t => {
+                            addAlertToList(t.type, t.severity, t.detail);
+                            // SOS banner
+                            if (t.type === 'SOS_GESTURE' || (data.patterns||[]).some(p=>p.pattern==='SOS_GESTURE')) {
+                                document.getElementById('sosBanner').style.display = 'block';
+                            }
+                            // Stampede banner
+                            if (t.type === 'STAMPEDE_RISK' || (data.patterns||[]).some(p=>p.pattern==='STAMPEDE_RISK')) {
+                                document.getElementById('stampedeBanner').style.display = 'block';
+                            }
+                            // Abandoned object
+                            if (t.type === 'ABANDONED_OBJECT') {
+                                sendBrowserNotification('⚠ Abandoned Object', t.detail, null);
+                            }
+                        });
+                    } else {
+                        document.getElementById('thiefAlerts').innerHTML = '<div style="color:#8892b0;font-size:0.85em">No suspicious activity</div>';
+                    }
+                    // Check patterns for SOS/stampede too
+                    (data.patterns||[]).forEach(p => {
+                        if (p.pattern === 'SOS_GESTURE') {
+                            document.getElementById('sosBanner').style.display = 'block';
+                            sendBrowserNotification('🆘 SOS DETECTED', p.detail, null);
+                        }
+                        if (p.pattern === 'STAMPEDE_RISK') {
+                            document.getElementById('stampedeBanner').style.display = 'block';
+                            sendBrowserNotification('🚨 STAMPEDE RISK', p.detail, null);
+                        }
+                        if (p.pattern === 'PERSON_FALLEN') {
+                            sendBrowserNotification('🚑 Person Fallen', p.detail, null);
+                        }
+                    });
+
+                    // ── Face auth ────────────────────────────────────────
+                    const faceDiv = document.getElementById('faceAuthList');
+                    if (data.face_auth && data.face_auth.length > 0) {
+                        faceDiv.innerHTML = data.face_auth.map(f => {
+                            const color = f.authorized ? '#64ffda' : '#ff4444';
+                            const icon  = f.authorized ? '✅' : '🚨';
+                            return `<div style="padding:5px 0;border-bottom:1px solid #1e3a5f;font-size:0.82em">
+                                ${icon} <strong style="color:${color}">${f.name}</strong>
+                                <span style="color:#8892b0;font-size:0.75em"> (${Math.round(f.confidence*100)}%) ID:${f.track_id}</span>
+                                ${f.alert ? `<br><span style="color:#ff4444;font-size:0.75em">⚠ UNAUTHORIZED ALERT</span>` : ''}
+                            </div>`;
+                        }).join('');
+                    } else {
+                        faceDiv.innerHTML = '<div style="color:#8892b0;font-size:0.85em">No faces detected</div>';
+                    }
+                })
+                .catch(err => console.warn('Poll error:', err));
+        }
+
+        // ── Dedup alert list
+        // track shown alert keys to avoid duplicates
+        const _shownAlerts = new Set();
+
+        function addAlertToList(type, severity, detail, extra) {
+            const key = `${type}_${severity}`;
+            if (_shownAlerts.has(key)) return;
+            _shownAlerts.add(key);
+            setTimeout(() => _shownAlerts.delete(key), 30000);
+            const alertDiv = document.createElement('div');
+            alertDiv.className = `alert-item alert-${severity}`;
+            alertDiv.innerHTML = `<strong>${type.replace(/_/g,' ')}</strong> — ${severity}<br>
+                <small>${detail || ''}</small>${extra || ''}`;
+            const list = document.getElementById('alertsList');
+            list.insertBefore(alertDiv, list.firstChild);
+            while (list.children.length > 20) list.removeChild(list.lastChild);
+        }
+
+        // ── Snapshot ──────────────────────────────────────────────────
+        function takeSnapshot() {
+            const img = document.querySelector('#videoFeed img');
+            if (!img || !img.src) { alert('No live feed available'); return; }
+            const canvas = document.createElement('canvas');
+            canvas.width = img.naturalWidth || img.width;
+            canvas.height = img.naturalHeight || img.height;
+            canvas.getContext('2d').drawImage(img, 0, 0);
+            const link = document.getElementById('snapshotLink');
+            link.href = canvas.toDataURL('image/jpeg', 0.92);
+            link.download = `sentinel_snapshot_${new Date().toISOString().slice(0,19).replace(/:/g,'-')}.jpg`;
+            link.click();
+        }
+
+        // ── Crowd Mood ────────────────────────────────────────────────
+        let _sessionIncidents = 0;
+        function updateMood(threatLevel, patternCount) {
+            const box = document.getElementById('moodBox');
+            const emoji = document.getElementById('moodEmoji');
+            const label = document.getElementById('moodLabel');
+            if (threatLevel === 'CRITICAL' || patternCount >= 3) {
+                emoji.textContent = '😡'; label.textContent = 'CROWD MOOD: HOSTILE';
+                label.style.color = '#ff0000'; box.style.borderColor = '#ff0000';
+            } else if (threatLevel === 'HIGH' || patternCount >= 1) {
+                emoji.textContent = '😠'; label.textContent = 'CROWD MOOD: AGITATED';
+                label.style.color = '#ff4444'; box.style.borderColor = '#ff4444';
+            } else if (threatLevel === 'MEDIUM') {
+                emoji.textContent = '😟'; label.textContent = 'CROWD MOOD: TENSE';
+                label.style.color = '#ffaa00'; box.style.borderColor = '#ffaa00';
+            } else {
+                emoji.textContent = '😐'; label.textContent = 'CROWD MOOD: CALM';
+                label.style.color = '#64ffda'; box.style.borderColor = '#1e3a5f';
+            }
+        }
+
+        pollDetections();
+        setInterval(pollDetections, 2000);
+
+        // ── Weapon alert banner + flash ───────────────────────────────────
+        let _weaponBannerTimeout = null;
+        let _lastWeaponKey = null;
+
+        function triggerWeaponAlert(w) {
+            const key = w.type + '_' + (w.weapon || '');
+            // Don't re-flash for the same weapon type within 10s
+            if (_lastWeaponKey === key) {
+                // Just keep banner visible, no re-flash
+                return;
+            }
+            _lastWeaponKey = key;
+
+            // Show banner
+            const banner = document.getElementById('weaponBanner');
+            banner.style.display = 'block';
+            document.getElementById('weaponBannerDetail').textContent = w.detail || '';
+
+            // Flash screen
+            const flash = document.getElementById('screenFlash');
+            flash.style.display = 'block';
+            setTimeout(() => { flash.style.display = 'none'; }, 1200);
+
+            // Browser notification
+            sendBrowserNotification('🔫 WEAPON DETECTED', w.detail || w.type, null);
+
+            // Auto-dismiss banner after 15s
+            clearTimeout(_weaponBannerTimeout);
+            _weaponBannerTimeout = setTimeout(() => {
+                _lastWeaponKey = null;
+            }, 10000);
+        }
+
+        function clearWeaponBanner() {
+            document.getElementById('weaponBanner').style.display = 'none';
+            _lastWeaponKey = null;
+            clearTimeout(_weaponBannerTimeout);
+        }
+
+        // Live stats refresh (total alerts + high severity from DB)
+        function refreshStats() {
+            fetch(`/api/stats/${ENV_TYPE}`).then(r => r.json()).then(s => {
+                document.getElementById('totalAlerts').textContent = s.total_alerts || 0;
+                document.getElementById('highAlerts').textContent  = s.high_severity || 0;
+            }).catch(() => {});
+        }
+        // ── Face Authorization ────────────────────────────────────────
+        function registerFaceLive() {
+            const name = document.getElementById('faceRegName').value.trim();
+            if (!name) { document.getElementById('faceRegMsg').textContent = 'Enter a name first'; return; }
+            document.getElementById('faceRegMsg').textContent = '⏳ Registering...';
+            fetch('/api/face/register_live', {
+                method: 'POST',
+                headers: {'Content-Type': 'application/json'},
+                body: JSON.stringify({name})
+            }).then(r => r.json()).then(d => {
+                document.getElementById('faceRegMsg').textContent = d.success ? '✅ ' + d.message : '❌ ' + d.message;
+                loadRegisteredFaces();
+            });
+        }
+
+        function registerFaceFromFile() {
+            const name = document.getElementById('faceRegName').value.trim();
+            const file = document.getElementById('faceImageUpload').files[0];
+            if (!name) { document.getElementById('faceRegMsg').textContent = 'Enter a name first'; return; }
+            if (!file) return;
+            document.getElementById('faceRegMsg').textContent = '⏳ Registering...';
+            const fd = new FormData();
+            fd.append('name', name);
+            fd.append('file', file);
+            fetch('/api/face/register', {method: 'POST', body: fd})
+                .then(r => r.json()).then(d => {
+                    document.getElementById('faceRegMsg').textContent = d.success ? '✅ ' + d.message : '❌ ' + d.message;
+                    loadRegisteredFaces();
+                });
+        }
+
+        function loadRegisteredFaces() {
+            fetch('/api/face/list').then(r => r.json()).then(faces => {
+                const div = document.getElementById('faceRegisteredList');
+                if (!faces.length) { div.innerHTML = '<span style="color:#8892b0">No registered faces</span>'; return; }
+                div.innerHTML = faces.map(f =>
+                    `<div style="display:flex;justify-content:space-between;align-items:center;padding:3px 0;border-bottom:1px solid #1e3a5f22">
+                        <span style="color:#64ffda">✓ ${f.name}</span>
+                        <span style="color:#8892b0;font-size:0.75em">${f.samples} sample(s)</span>
+                        <button onclick="deleteFace('${f.name}')" style="background:none;border:none;color:#ff4444;cursor:pointer;font-size:0.75em">✕</button>
+                    </div>`).join('');
+            });
+        }
+
+        function deleteFace(name) {
+            fetch('/api/face/delete', {method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify({name})})
+                .then(() => loadRegisteredFaces());
+        }
+
+        loadRegisteredFaces();
+        setInterval(loadRegisteredFaces, 30000);
+
+        // ── File Upload Analysis ──────────────────────────────────────
+        function analyzeUploadedImage() {
+            const file = document.getElementById('imageUpload').files[0];
+            if (!file) return;
+            const resultDiv = document.getElementById('imageResult');
+            const imgEl = document.getElementById('imageAnnotated');
+            resultDiv.innerHTML = '<span style="color:#8892b0">Analyzing...</span>';
+            imgEl.style.display = 'none';
+            const fd = new FormData();
+            fd.append('file', file);
+            fetch('/api/upload/image', { method: 'POST', body: fd })
+                .then(r => r.json())
+                .then(data => {
+                    if (data.error) { resultDiv.innerHTML = `<span style="color:#ff4444">${data.error}</span>`; return; }
+                    if (data.annotated_image) {
+                        imgEl.src = data.annotated_image;
+                        imgEl.style.display = 'block';
+                    }
+                    const pats = (data.patterns || []).map(p => {
+                        const isStampede = p.pattern === 'STAMPEDE_RISK';
+                        const bg = isStampede ? '#dc262633' : '#ff444422';
+                        const col = isStampede ? '#ff2222' : '#ff4444';
+                        const icon = isStampede ? '🚨' : '🔍';
+                        return `<span style="background:${bg};color:${col};padding:2px 8px;border-radius:10px;font-size:0.8em;margin:2px;display:inline-block">${icon} ${p.pattern.replace(/_/g,' ')}</span>`;
+                    }).join('');
+                    const guns = (data.weapon_alerts || []).map(w =>
+                        `<span style="background:#ff000033;color:#ff4444;padding:2px 8px;border-radius:10px;font-size:0.8em;margin:2px;display:inline-block">🔫 ${w.type}</span>`).join('');
+                    const stampedeBadge = data.stampede_risk ?
+                        `<div style="background:#dc2626;color:#fff;border-radius:8px;padding:8px 14px;font-weight:700;font-size:1em;margin-bottom:8px;animation:pulse 1s infinite">🚨 STAMPEDE RISK — ${data.people_count} people detected</div>` : '';
+                    resultDiv.innerHTML = `
+                        ${stampedeBadge}
+                        <div style="background:#0d1b2a;border-radius:8px;padding:10px;font-size:0.85em">
+                            <div>👥 People: <strong style="color:${data.stampede_risk?'#ff2222':'#00d4ff'}">${data.people_count}</strong>
+                                &nbsp; 🚗 Vehicles: <strong style="color:#00d4ff">${data.vehicle_count}</strong>
+                                &nbsp; 👥 Crowd: <strong style="color:${data.crowd_density==='STAMPEDE'?'#ff2222':data.crowd_density==='HIGH'?'#ff4444':data.crowd_density==='MEDIUM'?'#ffaa00':'#64ffda'}">${data.crowd_density}</strong>
+                            </div>
+                            <div style="margin-top:6px">${pats || '<span style="color:#8892b0">No suspicious patterns</span>'}</div>
+                            <div style="margin-top:4px">${guns}</div>
+                        </div>`;
+                }).catch(() => { resultDiv.innerHTML = '<span style="color:#ff4444">Analysis failed</span>'; });
+        }
+
+        function startVideoStream() {
+            const file = document.getElementById('videoUpload').files[0];
+            if (!file) return;
+            const fd = new FormData();
+            fd.append('file', file);
+            // Show UI
+            document.getElementById('videoStreamContainer').style.display = 'block';
+            document.getElementById('videoProgressBar').style.display = 'block';
+            document.getElementById('stopVideoBtn').style.display = 'inline-block';
+            document.getElementById('videoAlertsFeed').innerHTML = '';
+            document.getElementById('videoSummary').innerHTML = '';
+            document.getElementById('videoProgressLabel').textContent = 'Uploading...';
+            // Upload and start stream
+            fetch('/api/upload/video_stream', { method: 'POST', body: fd })
+                .then(r => r.json())
+                .then(d => {
+                    if (!d.success) { alert(d.error || 'Failed to start stream'); return; }
+                    // Point img to MJPEG stream
+                    document.getElementById('videoStreamImg').src = '/video_file_feed?' + Date.now();
+                    document.getElementById('videoProgressLabel').textContent = 'Analyzing...';
+                    _pollVideoStatus();
+                });
+        }
+
+        let _videoStatusInterval = null;
+        function _pollVideoStatus() {
+            clearInterval(_videoStatusInterval);
+            _videoStatusInterval = setInterval(() => {
+                fetch('/api/upload/video_stream/status').then(r => r.json()).then(s => {
+                    // Progress bar
+                    document.getElementById('videoProgressFill').style.width = s.progress + '%';
+                    document.getElementById('videoProgressPct').textContent = s.progress + '%';
+                    // Live alerts
+                    if (s.alerts && s.alerts.length > 0) {
+                        const feed = document.getElementById('videoAlertsFeed');
+                        feed.innerHTML = s.alerts.slice(-8).reverse().map(a => {
+                            const c = a.severity === 'HIGH' || a.severity === 'CRITICAL' ? '#ff4444' : '#ffaa00';
+                            return `<div style="padding:4px 8px;border-left:3px solid ${c};margin-bottom:4px;background:${c}11;font-size:0.8em">
+                                <strong style="color:${c}">${a.type.replace(/_/g,' ')}</strong>
+                                <span style="color:#8892b0;font-size:0.75em"> — frame ${a.time}</span>
+                                ${a.detail ? `<br><span style="color:#8892b0">${a.detail}</span>` : ''}
+                            </div>`;
+                        }).join('');
+                    }
+                    // Done
+                    if (!s.running && s.progress >= 100) {
+                        clearInterval(_videoStatusInterval);
+                        document.getElementById('videoProgressLabel').textContent = 'Complete';
+                        document.getElementById('stopVideoBtn').style.display = 'none';
+                        document.querySelector('#videoStreamContainer div').textContent = '✓ DONE';
+                        // Show summary
+                        const sm = s.summary || {};
+                        if (sm.total_frames) {
+                            const pats = (sm.unique_patterns || []).map(p => {
+                                const isStampede = p.pattern === 'STAMPEDE_RISK';
+                                const bg = isStampede ? '#dc262633' : '#ff444422';
+                                const col = isStampede ? '#ff2222' : '#ff4444';
+                                const icon = isStampede ? '🚨' : '🔍';
+                                return `<span style="background:${bg};color:${col};padding:2px 8px;border-radius:10px;font-size:0.8em;margin:2px;display:inline-block">${icon} ${p.pattern.replace(/_/g,' ')}</span>`;
+                            }).join('');
+                            const guns = (sm.weapon_alerts || []).map(w =>
+                                `<span style="background:#ff000033;color:#ff4444;padding:2px 8px;border-radius:10px;font-size:0.8em;margin:2px;display:inline-block">🔫 ${w.type}</span>`).join('');
+                            const isStampede = sm.crowd_density === 'STAMPEDE' || sm.max_people >= 30;
+                            const stampedeBadge = isStampede ?
+                                `<div style="background:#dc2626;color:#fff;border-radius:6px;padding:6px 12px;font-weight:700;font-size:0.9em;margin-bottom:6px">🚨 STAMPEDE RISK — ${sm.max_people} people detected</div>` : '';
+                            const crowdColor = sm.crowd_density === 'STAMPEDE' ? '#ff2222' : sm.crowd_density === 'HIGH' ? '#ff4444' : sm.crowd_density === 'MEDIUM' ? '#ffaa00' : '#64ffda';
+                            document.getElementById('videoSummary').innerHTML = `
+                                <div style="background:#0d1b2a;border-radius:8px;padding:10px;font-size:0.85em;margin-top:6px">
+                                    ${stampedeBadge}
+                                    ⏱ ${sm.duration_sec}s &nbsp; 👥 Max: <strong style="color:${isStampede?'#ff2222':'#00d4ff'}">${sm.max_people}</strong> &nbsp;
+                                    Crowd: <strong style="color:${crowdColor}">${sm.crowd_density}</strong>
+                                    <div style="margin-top:6px">${pats || '<span style="color:#8892b0">No suspicious patterns</span>'}</div>
+                                    <div style="margin-top:4px">${guns}</div>
+                                </div>`;
+                        }
+                    }
+                });
+            }, 800);
+        }
+
+        function stopVideoStream() {
+            fetch('/api/upload/video_stream/stop', { method: 'POST' });
+            clearInterval(_videoStatusInterval);
+            document.getElementById('stopVideoBtn').style.display = 'none';
+            document.getElementById('videoProgressLabel').textContent = 'Stopped';
+        }
+
+        refreshStats();
+        setInterval(refreshStats, 10000);
     </script>
 </body>
 </html>
